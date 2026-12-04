@@ -55,7 +55,7 @@ namespace TeXShift.Core.Math
             }
         }
 
-        private static bool IsInferredRow(XElement element)
+        internal static bool IsInferredRow(XElement element)
         {
             if (!IsMathElement(element)) return false;
             switch (element.Name.LocalName)

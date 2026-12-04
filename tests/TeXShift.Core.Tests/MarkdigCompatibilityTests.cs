@@ -51,6 +51,32 @@ namespace TeXShift.Core.Tests
         }
 
         [TestMethod]
+        [DataRow("- 记为$\\left.\\frac{d\\mathbf{A}}{dt}\\right\\vert{}_{S'}$", "\\left.\\frac{d\\mathbf{A}}{dt}\\right\\vert{}_{S'}")]
+        [DataRow("设$x$为变量", "x")]
+        [DataRow("设 $x$为变量", "x")]
+        [DataRow("若$$x^2$$成立", "x^2")]
+        public void MathCanTouchHanText(string source, string expected)
+        {
+            using (var services = new ServiceContainer())
+            {
+                var doc = Markdig.Markdown.Parse(source, services.MarkdownPipeline);
+                var math = doc.Descendants<MathInline>().Single();
+                Assert.AreEqual(expected, math.Content.ToString());
+            }
+        }
+
+        [TestMethod]
+        public void HanTextDoesNotTurnPricesOrEscapedDollarsIntoMath()
+        {
+            const string source = "价格$5或$10元，写作`设$x$为变量`，以及设\\$x\\$为变量。";
+            using (var services = new ServiceContainer())
+            {
+                var doc = Markdig.Markdown.Parse(source, services.MarkdownPipeline);
+                Assert.IsFalse(doc.Descendants<MathInline>().Any());
+            }
+        }
+
+        [TestMethod]
         public void HtmlCodeAndMathKeepSeparateInlineNodes()
         {
             using (var services = new ServiceContainer())

@@ -10,6 +10,8 @@ namespace TeXShift.Core.Math
 {
     internal static class OneNoteNativeMathRenderer
     {
+        private const string MathNamespace = "http://www.w3.org/1998/Math/MathML";
+
         public static string Render(MathExpression expression, double fontSizePt)
             => Render(expression, fontSizePt, false);
 
@@ -41,6 +43,7 @@ namespace TeXShift.Core.Math
                             new XElement(ns + (char.IsDigit(c) ? "mn" : "mo"), char.IsWhiteSpace(c) ? '\u00a0' : c))));
                         break;
                     case "mrow": ConvertFences(node); break;
+                    case "msub": AttachEvaluationSubscript(node); break;
                     case "mi":
                     case "mo":
                         // OneNote reparses multi-letter identifiers when updating a page.
@@ -61,6 +64,17 @@ namespace TeXShift.Core.Math
                     op.SetAttributeValue("stretchy", "false");
             }
             OneNoteLargeOperatorNormalizer.Normalize(math);
+
+            // OneNote can import unprefixed MathML as plain text even with the correct namespace.
+            if (math.Name.NamespaceName == MathNamespace)
+            {
+                XName prefixDeclaration = XNamespace.Xmlns + "mml";
+                math.DescendantsAndSelf().Attributes()
+                    .Where(a => a.IsNamespaceDeclaration && a.Value == MathNamespace
+                        && (a.Parent != math || a.Name != prefixDeclaration))
+                    .Remove();
+                math.SetAttributeValue(prefixDeclaration, MathNamespace);
+            }
 
             // Single quotes avoid OneNote's conditional-comment attribute-quote artifacts.
             var buffer = new StringBuilder();
@@ -87,6 +101,26 @@ namespace TeXShift.Core.Math
                 && "∏∐∑⋀⋁⋂⋃⨀⨁⨂⨃⨄⨅⨆⨉".Contains(basis.Value);
             if (movable == "true" || movable == null && movableByDefault)
                 node.Name = node.Name.Namespace + (kind == "munder" ? "msub" : kind == "mover" ? "msup" : "msubsup");
+        }
+
+        private static void AttachEvaluationSubscript(XElement subscript)
+        {
+            var ns = subscript.Name.Namespace;
+            var basis = subscript.Elements().FirstOrDefault();
+            if (basis?.Name != ns + "mrow" || basis.HasAttributes || basis.FirstNode != null
+                || !(subscript.PreviousNode is XElement group) || group.Name != ns + "mrow"
+                || !OneNoteLargeOperatorNormalizer.IsInferredRow(subscript.Parent))
+                return;
+
+            var open = group.Elements().FirstOrDefault();
+            var close = group.Elements().LastOrDefault();
+            if (open?.Name != ns + "mo" || open.Value.Length != 0 || (string)open.Attribute("fence") != "true"
+                || close?.Name != ns + "mo" || close.Value != "|")
+                return;
+
+            // OneNote renders the empty base of {}_S as a visible equation placeholder.
+            group.Remove();
+            basis.ReplaceWith(group);
         }
 
         private static void ConvertFences(XElement row)

@@ -115,6 +115,34 @@ namespace TeXShift.Core.Tests
         }
 
         [TestMethod]
+        public void DefaultNamespaceMathUsesTheOneNotePrefixThroughout()
+        {
+            const string input = "<math xmlns='http://www.w3.org/1998/Math/MathML'><mfrac><mi>d</mi><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><msub><mrow/><mi>S</mi></msub></math>";
+            string adapted = AdaptToOneNote(input);
+
+            StringAssert.StartsWith(adapted, ConditionalCommentStart + "<mml:math ");
+            StringAssert.Contains(adapted, "xmlns:mml='http://www.w3.org/1998/Math/MathML'");
+            StringAssert.Contains(adapted, "<mml:mfrac><mml:mi>d</mml:mi><mml:mrow><mml:mi>d</mml:mi><mml:mi>t</mml:mi></mml:mrow></mml:mfrac>");
+            StringAssert.Contains(adapted, "<mml:msub><mml:mrow /><mml:mi>S</mml:mi></mml:msub></mml:math>");
+        }
+
+        [TestMethod]
+        [DataRow("mrow", true)]
+        [DataRow("mfrac", false)]
+        public void EvaluationSubscriptsAttachToTheirFenceGroupInInferredRows(string container, bool attach)
+        {
+            const string group = "<mrow><mo fence='true' stretchy='true'></mo><mfrac><mi>d</mi><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>|</mo></mrow>";
+            const string script = "<msub><mrow/><mi>S</mi></msub>";
+            string input = $"<math><{container}>{group}{script}</{container}></math>";
+            string expected = attach ? $"<msub>{group}<mi>S</mi></msub>" : group + script;
+            string adapted = AdaptToOneNote(input);
+            int end = adapted.IndexOf("<![endif]-->");
+
+            AssertMathEqual($"<math mathsize='11pt'><{container}>{expected}</{container}></math>",
+                adapted.Substring(ConditionalCommentStart.Length, end - ConditionalCommentStart.Length));
+        }
+
+        [TestMethod]
         public void CompactFractionOperatorsRetainFixedArgumentSlots()
         {
             const string input = "<mml:math xmlns:mml='http://www.w3.org/1998/Math/MathML'><mml:mfrac><mml:mrow><mml:mo>&#x2211;</mml:mo><mml:mo>&#x2211;</mml:mo><mml:mi>x</mml:mi></mml:mrow><mml:mi>y</mml:mi></mml:mfrac></mml:math>";

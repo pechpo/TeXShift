@@ -6,6 +6,7 @@ using TeXShift.Core.Abstractions;
 using TeXShift.Core.Configuration;
 using TeXShift.Core.Logging;
 using TeXShift.Core.Markdown;
+using TeXShift.Core.Markdown.Processing;
 using TeXShift.Core.Math;
 using TeXShift.Core.Mermaid;
 using TeXShift.Core.OneNote;
@@ -92,6 +93,7 @@ namespace TeXShift.Core.Services
             _markdownPipeline = new Lazy<MarkdownPipeline>(() =>
                 new MarkdownPipelineBuilder()
                     .UseMathematics()        // Enable $...$ and $$...$$ math syntax - MUST BE FIRST
+                    .Use<HanAdjacentMathExtension>()
                     .UseAbbreviations()
                     .UseAutoIdentifiers()
                     .UseCitations()
